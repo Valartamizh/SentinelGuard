@@ -36,8 +36,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7).trim();
-        } else if (StringUtils.hasText(request.getParameter("token"))) {
-            token = request.getParameter("token").trim();
         }
 
         if (StringUtils.hasText(token)) {
@@ -47,12 +45,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     String username = jwtService.getUsernameFromToken(token);
                     String role = jwtService.getRoleFromToken(token);
 
-                    if (username != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                    if (username != null && "ROLE_ADMIN".equals(role) && SecurityContextHolder.getContext().getAuthentication() == null) {
                         UsernamePasswordAuthenticationToken authentication =
                                 new UsernamePasswordAuthenticationToken(
                                         username,
                                         null,
-                                        Collections.singletonList(new SimpleGrantedAuthority(role != null ? role : "ROLE_ADMIN"))
+                                        Collections.singletonList(new SimpleGrantedAuthority(role))
                                 );
                         authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                         SecurityContextHolder.getContext().setAuthentication(authentication);

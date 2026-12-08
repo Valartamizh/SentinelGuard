@@ -150,8 +150,8 @@ class UsbMonitor:
                 self.last_error = None
 
             except Exception as e:
-                self.last_error = str(e)
+                self.last_error = type(e).__name__
                 self.status = "DEGRADED"
-                logger.error("Error during USB scan: %s", e)
+                logger.error("Error during USB scan: %s", self.last_error)
 
             self._stop_event.wait(self.poll_interval)

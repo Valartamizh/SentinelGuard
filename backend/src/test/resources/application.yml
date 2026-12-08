@@ -27,3 +27,8 @@ app:
     token-expiry-minutes: 15
   heartbeat:
     online-threshold-seconds: 90
+  ai-engine:
+    url: http://localhost:8001
+    api-key: SentinelAiServiceSecret_Dev_2024!
+    connect-timeout-ms: 1000
+    read-timeout-ms: 3000

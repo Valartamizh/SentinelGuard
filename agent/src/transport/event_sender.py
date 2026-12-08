@@ -87,6 +87,10 @@ class EventSender:
 
                 # Attempt delivery
                 resp = self.api_client.send_event_batch(credential, batch_payload)
+                counts = (resp.get("processedCount"), resp.get("duplicateCount"))
+                if (resp.get("status") != "ACCEPTED" or
+                        not all(type(n) is int and n >= 0 for n in counts) or sum(counts) != len(batch)):
+                    raise ValueError("Incomplete batch acknowledgement")
                 event_uuids = [item["eventId"] for item in batch if "eventId" in item]
                 deleted = self.event_queue.delete_batch(event_uuids)
 
@@ -114,10 +118,11 @@ class EventSender:
                 )
 
             except Exception as e:
-                self.last_error = str(e)
+                self.status = "DEGRADED"
+                self.last_error = type(e).__name__
                 logger.warning(
                     "Failed to transmit event batch: %s. Retrying in %ds (exponential backoff)...",
-                    e, self._current_backoff
+                    self.last_error, self._current_backoff
                 )
                 self._stop_event.wait(self._current_backoff)
                 self._current_backoff = min(

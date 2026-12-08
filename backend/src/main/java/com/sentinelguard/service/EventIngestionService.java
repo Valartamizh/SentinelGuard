@@ -1,6 +1,5 @@
 package com.sentinelguard.service;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sentinelguard.dto.AgentEventBatchRequest;
 import com.sentinelguard.dto.AgentEventBatchResponse;
@@ -13,7 +12,6 @@ import com.sentinelguard.repository.DeviceCredentialRepository;
 import com.sentinelguard.repository.DeviceRepository;
 import com.sentinelguard.repository.EndpointEventRepository;
 import com.sentinelguard.security.CryptoUtil;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,7 +59,7 @@ public class EventIngestionService {
 
         String credentialHash = CryptoUtil.sha256Hex(credential);
 
-        DeviceCredential deviceCredential = deviceCredentialRepository.findActiveByCredentialHash(credentialHash)
+        DeviceCredential deviceCredential = deviceCredentialRepository.lockForUpload(credentialHash)
                 .orElseThrow(() -> new UnauthorizedAgentException("Invalid or revoked device credential"));
 
         Device device = deviceCredential.getDevice();
@@ -81,19 +79,26 @@ public class EventIngestionService {
         }
 
         LocalDateTime now = LocalDateTime.now();
+        LocalDateTime utcNow = LocalDateTime.now(java.time.ZoneOffset.UTC);
         int processedCount = 0;
         int duplicateCount = 0;
         List<EventResponse> newlySavedResponses = new ArrayList<>();
         Set<UUID> batchSeenUuids = new HashSet<>();
 
         for (AgentEventItem item : events) {
-            if (item.getEventId() == null) {
-                log.warn("Skipping event with null eventId from device {}", device.getDeviceCode());
-                continue;
+            if (item == null || item.getEventId() == null) {
+                throw new BadRequestException("Each event requires a valid ID");
+            }
+            if (item.getDeviceId() != null && !device.getId().equals(item.getDeviceId())) {
+                throw new UnauthorizedAgentException("Event identity does not match credential");
             }
 
             // Deduplication check by event UUID within batch and in DB
-            if (batchSeenUuids.contains(item.getEventId()) || endpointEventRepository.existsByEventUuid(item.getEventId())) {
+            var previous = endpointEventRepository.findByEventUuid(item.getEventId());
+            if (previous.isPresent() && !previous.get().getDevice().getId().equals(device.getId())) {
+                throw new com.sentinelguard.exception.ConflictException("Event identifier conflict");
+            }
+            if (batchSeenUuids.contains(item.getEventId()) || previous.isPresent()) {
                 log.debug("Duplicate event ignored: {}", item.getEventId());
                 duplicateCount++;
                 continue;
@@ -103,24 +108,24 @@ public class EventIngestionService {
             // Validate timestamps: prevent events more than 1 hour into the future
             LocalDateTime occurredAt = item.getOccurredAt();
             if (occurredAt == null) {
-                occurredAt = now;
-            } else if (occurredAt.isAfter(now.plusHours(1))) {
+                occurredAt = utcNow;
+            } else if (occurredAt.isAfter(utcNow.plusHours(1))) {
                 log.warn("Event {} occurredAt is in the future ({} vs server {}). Adjusting to server time.",
                         item.getEventId(), occurredAt, now);
-                occurredAt = now;
+                occurredAt = utcNow;
             }
 
             // Convert and sanitize details
             String detailsJson = "{}";
-            Map<String, Object> detailsMap = item.getDetails() != null ? item.getDetails() : Collections.emptyMap();
+            Map<String, Object> detailsMap = telemetryDetails(item);
             try {
                 detailsJson = objectMapper.writeValueAsString(detailsMap);
             } catch (Exception e) {
-                log.warn("Failed to serialize details for event {}: {}", item.getEventId(), e.getMessage());
+                throw new BadRequestException("Invalid telemetry metadata");
             }
 
             EventSeverity severity = item.getSeverity() != null ? item.getSeverity() : EventSeverity.INFO;
-            String source = StringUtils.hasText(item.getSource()) ? item.getSource() : "WINDOWS_AGENT";
+            String source = "WINDOWS_AGENT";
 
             EndpointEvent entity = EndpointEvent.builder()
                     .eventUuid(item.getEventId())
@@ -129,7 +134,7 @@ public class EventIngestionService {
                     .category(item.getCategory())
                     .severity(severity)
                     .occurredAt(occurredAt)
-                    .receivedAt(now)
+                    .receivedAt(utcNow)
                     .source(source)
                     .detailsJson(detailsJson)
                     .build();
@@ -194,13 +199,13 @@ public class EventIngestionService {
                 device.getDeviceCode(), processedCount, duplicateCount);
 
         // Broadcast newly ingested events to active SSE streams asynchronously
-        for (EventResponse eventResponse : newlySavedResponses) {
-            try {
-                sseBroadcasterService.broadcastEvent(eventResponse);
-            } catch (Exception ex) {
-                log.warn("Error broadcasting event {}: {}", eventResponse.getEventUuid(), ex.getMessage());
+        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+            new org.springframework.transaction.support.TransactionSynchronization() {
+                @Override public void afterCommit() {
+                    newlySavedResponses.forEach(sseBroadcasterService::broadcastEvent);
+                }
             }
-        }
+        );
 
         return AgentEventBatchResponse.builder()
                 .status("ACCEPTED")
@@ -208,5 +213,17 @@ public class EventIngestionService {
                 .duplicateCount(duplicateCount)
                 .serverTime(now)
                 .build();
+    }
+    private Map<String, Object> telemetryDetails(AgentEventItem item) {
+        var category = item.getCategory();
+        boolean matches = switch (item.getEventType()) {
+            case CLIPBOARD_CHANGED -> category == EventCategory.CLIPBOARD;
+            case PROCESS_STARTED, PROCESS_STOPPED -> category == EventCategory.PROCESS;
+            case USB_CONNECTED, USB_DISCONNECTED -> category == EventCategory.USB;
+            case APPLICATION_DETECTED, APPLICATION_EXITED -> category == EventCategory.SCREEN_RECORDING
+                    || category == EventCategory.SCREEN_SHARING;
+        };
+        if (!matches) throw new BadRequestException("Event category does not match event type");
+        return TelemetryMetadata.project(category, item.getDetails());
     }
 }

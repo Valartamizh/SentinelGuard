@@ -1,11 +1,13 @@
 spring:
+  config:
+    import: optional:file:../.env[.properties],optional:file:.env[.properties]
   application:
     name: SentinelGuard Backend
 
   datasource:
     url: jdbc:postgresql://localhost:5432/sentinelguard
     username: sentinelguard
-    password: ${DB_PASSWORD:SentinelGuard_Dev_2024!}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
     hikari:
       connection-timeout: 20000
@@ -32,6 +34,7 @@ spring:
       name: ignored   # Overridden by SecurityConfig
 
 server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
   port: 8080
 
 management:
@@ -41,7 +44,7 @@ management:
         include: health, info
   endpoint:
     health:
-      show-details: always
+        show-details: when_authorized
 
 springdoc:
   api-docs:
@@ -53,10 +56,12 @@ springdoc:
 
 # ── Application-specific settings ─────────────────────────────
 app:
+  analysis:
+    enabled: ${ANALYSIS_ENABLED:true}
   jwt:
     # Must be a Base64-encoded string of at least 32 bytes (256 bits).
     # Set JWT_SECRET environment variable — never use the example value in production.
-    secret: ${JWT_SECRET:U2VudGluZWxHdWFyZC1KV1QtU2VjcmV0LURldi0yMDI0LU11c3RDaGFuZ2VJblByb2R1Y3Rpb24hISE=}
+    secret: ${JWT_SECRET}
     expiration-ms: 3600000   # 1 hour
 
   admin:
@@ -64,13 +69,19 @@ app:
     # The account is stored in admin_users with a BCrypt hash.
     # These values are ignored after the first admin record exists.
     bootstrap-username: ${ADMIN_USERNAME:admin}
-    bootstrap-password: ${ADMIN_PASSWORD:SentinelAdmin2024!}
+    bootstrap-password: ${ADMIN_PASSWORD}
 
   enrollment:
     token-expiry-minutes: 15   # One-time tokens expire after 15 minutes
 
   heartbeat:
     online-threshold-seconds: 90   # Device is ONLINE if last_seen < 90s ago
+
+  ai-engine:
+    url: ${AI_ENGINE_URL:http://localhost:8001}
+    api-key: ${AI_ENGINE_API_KEY}
+    connect-timeout-ms: 3000
+    read-timeout-ms: 30000
 
 logging:
   level:

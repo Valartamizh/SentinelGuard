@@ -15,7 +15,7 @@ Windows Agent (Python + DPAPI)  ──[Heartbeat (30s) / Bearer Auth]──▶  
                                                                   React + Vite Dashboard
 ```
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed architecture documentation.
+Spring schedules closed-window analysis through a local FastAPI worker. The worker fits a seeded Isolation Forest, calculates employee-excluded peer statistics, and writes score history and evidence links to PostgreSQL. The React dashboard uses the Spring admin API for investigation and reporting. See the [current architecture, implementation report and API guide](docs/IMPLEMENTATION_REPORT.md).
 
 ---
 
@@ -25,7 +25,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for detailed architecture docum
 SentinelGuard/
 ├── agent/          # Python 3.12+ Windows endpoint monitoring agent (DPAPI protected)
 ├── backend/        # Java 21 Spring Boot 3 REST API (Spring Security, Flyway, JPA)
-├── ai-engine/      # Python FastAPI + scikit-learn AI engine (Future phases)
+├── ai-engine/      # FastAPI, scikit-learn, offline leave-one-user-out evaluation
 ├── dashboard/      # React + Vite + Tailwind CSS admin dashboard
 ├── docs/           # Project architectural and operational documentation
 │   ├── ARCHITECTURE.md
@@ -44,34 +44,30 @@ SentinelGuard/
 
 | Phase | Description | Status |
 |-------|-------------|--------|
-| **Phase 1** | Project Foundation (PostgreSQL, Spring Boot skeleton, Health endpoint, React Shell) | ✅ Complete |
-| **Phase 2** | Secure Employee/Device Enrollment, Windows DPAPI Credential Store, Authenticated Heartbeats, Enterprise UI/UX v2.0 Redesign | ✅ Complete |
-| **Phase 3** | Real-Time Windows Endpoint Monitoring (Process, USB, Privacy Clipboard, Screen App Detection, Live SSE Dashboard) | ✅ Complete |
-| **Phase 4** | AI Behavioral Threat Detection & Risk Scoring | ⏳ Upcoming |
-| **Phase 5** | Incident Response, Alert Dashboard & Reporting | ⏳ Upcoming |
+| 1 | PostgreSQL, Spring, local AI service and React dashboard | Local integration deployment |
+| 2 | Enrollment, Windows DPAPI, credential revocation and heartbeat | Exercised on Windows |
+| 3 | Process, USB, clipboard metadata and screen-application presence | Windows process smoke test and monitor fixtures |
+| 4 | Feature windows, trained forest, peer comparison, risk history and explainable alerts | Tested with synthetic observations |
+| 5 | Review, investigation notes, exports and offline evaluation | See [measured outcomes and field limitations](docs/IMPLEMENTATION_REPORT.md) |
 
 ---
 
-## Quick Start (Phase 2)
+## Run locally on Windows
 
-### 1. Start PostgreSQL (Docker)
+Install Java 21, Docker Desktop with Linux containers, Node 22.12+ and Python 3.12+. Start each block in a separate PowerShell terminal from the repository root. Keep the Spring and Vite terminals running.
+
+### 1. Initialize settings and start PostgreSQL and the AI service
 
 ```powershell
 # From project root:
-.\start-postgres.ps1
-# Or directly:
-docker compose up -d postgres
+py initialize_local_env.py
+docker compose up -d --build
 ```
 
 ### 2. Start Backend (Spring Boot 3)
 
 ```powershell
 cd backend
-$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.7.6-hotspot"
-$env:DB_PASSWORD = "SentinelGuard_Dev_2024!"
-$env:JWT_SECRET = "U2VudGluZWxHdWFyZC1KV1QtU2VjcmV0LURldi0yMDI0LU11c3RDaGFuZ2VJblByb2R1Y3Rpb24hISE="
-$env:ADMIN_USERNAME = "admin"
-$env:ADMIN_PASSWORD = "SentinelAdmin2024!"
 .\mvnw.cmd spring-boot:run
 ```
 - Swagger UI: [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
@@ -81,31 +77,38 @@ $env:ADMIN_PASSWORD = "SentinelAdmin2024!"
 
 ```powershell
 cd dashboard
-npm install
-npm run dev
+npm.cmd ci
+npm.cmd run dev
 ```
 - Dashboard Console: [http://localhost:5173](http://localhost:5173)
-- Default Admin Credentials: `admin` / `SentinelAdmin2024!`
+- For a fresh database use the bootstrap username and password from the root `.env`. Existing databases keep their administrator.
 
 ### 4. Enroll & Run Windows Agent
 
 ```powershell
 cd agent
-python -m pip install -r requirements.txt
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
 # 1. Check status
-python -m src.main status
+.\.venv\Scripts\python.exe -m src.main status
 
 # 2. Enroll using token generated in the Admin Dashboard
-python -m src.main enroll --token <one-time-token>
+.\.venv\Scripts\python.exe -m src.main enroll
 
 # 3. Start heartbeat service (sends heartbeats every 30s)
-python -m src.main start
+.\.venv\Scripts\python.exe -m src.main start
 ```
 
 ---
 
+In the dashboard, create a department and employee, then issue an enrollment token for that employee. Enter it at the agent prompt. The agent defaults to `http://localhost:8080`. Set `SENTINEL_BACKEND_URL` for a different backend. For remote endpoints, configure HTTPS with a trusted certificate before enrollment. The default local stack uses HTTP. An empty database needs observed activity and eligible peers before the analysis views have results.
+
+Use the [isolated demonstration procedure](docs/EVALUATION.md#repeat-the-full-stack-test-on-windows) to populate synthetic observations and exercise a report. That procedure trains the test deployment's active model. Keep its database separate from an existing installation.
+
 ## Automated Verification Tests
+
+See the [evaluation and integration guide](docs/EVALUATION.md) for offline LOUO, test coverage, scheduled alert review, and running the full stack against a disposable database.
 
 - **Backend Integration Tests**:
   ```powershell

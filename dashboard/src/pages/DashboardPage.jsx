@@ -335,8 +335,8 @@ export default function DashboardPage({ onNavigate }) {
               {[
                 { phase: 'Phase 1', title: 'Architecture Foundation', status: 'Completed' },
                 { phase: 'Phase 2', title: 'Enrollment & DPAPI Telemetry', status: 'Completed' },
-                { phase: 'Phase 3', title: 'Sensor Telemetry (USB/Process/Net)', status: 'Upcoming', current: true },
-                { phase: 'Phase 4', title: 'AI Behavioral Threat Engine', status: 'Planned' },
+                { phase: 'Phase 3', title: 'Sensor Telemetry (USB/Process/Net)', status: 'Completed' },
+                { phase: 'Phase 4', title: 'AI Behavioral Threat Engine', status: 'Active', current: true },
                 { phase: 'Phase 5', title: 'Automated Incident Response', status: 'Planned' }
               ].map((item, idx) => (
                 <div key={idx} className="flex items-center justify-between text-xs py-2 border-b border-[var(--border-color)]/50 last:border-0">

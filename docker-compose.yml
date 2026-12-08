@@ -12,7 +12,7 @@ services:
   # ─── PostgreSQL ─────────────────────────────────────────────────────────────
   postgres:
     image: postgres:16-alpine
-    container_name: sentinelguard-postgres
+    container_name: ${COMPOSE_PROJECT_NAME:-sentinelguard}-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: sentinelguard
@@ -21,7 +21,7 @@ services:
       # Copy .env.example → .env and set POSTGRES_PASSWORD before running.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -30,10 +30,44 @@ services:
       timeout: 5s
       retries: 5
 
-  # ─── Future services (Phase 2+) ─────────────────────────────────────────────
+  # ─── AI Engine (Phase 4) ───────────────────────────────────────────────────
+  ai-engine:
+    build:
+      context: ./ai-engine
+      dockerfile: Dockerfile
+    container_name: ${COMPOSE_PROJECT_NAME:-sentinelguard}-ai-engine
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${AI_HOST_PORT:-8001}:8001"
+    volumes:
+      - ai_artifacts:/app/artifacts
+    environment:
+      AI_ENGINE_HOST: "0.0.0.0"
+      AI_ENGINE_PORT: "8001"
+      PEER_GROUPING: ${PEER_GROUPING:-department}
+      PEER_MIN_USERS: ${PEER_MIN_USERS:-2}
+      PEER_MIN_WINDOWS: ${PEER_MIN_WINDOWS:-3}
+      PEER_LOOKBACK_DAYS: ${PEER_LOOKBACK_DAYS:-30}
+      PEER_DEVIATION_THRESHOLD: ${PEER_DEVIATION_THRESHOLD:-3}
+      RISK_HIGHER_SIGNAL_WEIGHT: ${RISK_HIGHER_SIGNAL_WEIGHT:-0.7}
+      RISK_MIN_EVENTS_FOR_FOREST: ${RISK_MIN_EVENTS_FOR_FOREST:-2}
+      SCORE_THRESHOLD_SUSPICIOUS: ${SCORE_THRESHOLD_SUSPICIOUS:-60}
+      SCORE_THRESHOLD_ANOMALOUS: ${SCORE_THRESHOLD_ANOMALOUS:-75}
+      SCORE_THRESHOLD_CRITICAL: ${SCORE_THRESHOLD_CRITICAL:-90}
+      AI_ENGINE_API_KEY: ${AI_ENGINE_API_KEY:?Set AI_ENGINE_API_KEY in the root .env file}
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: sentinelguard
+      DB_USER: sentinelguard
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ─── Future services (Phase 5+) ─────────────────────────────────────────────
   # backend:   (Spring Boot — run locally with Maven for now)
-  # ai-engine: (Python FastAPI — NOT IMPLEMENTED YET)
 
 volumes:
+  ai_artifacts:
   postgres_data:
     driver: local

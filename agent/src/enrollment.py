@@ -27,7 +27,7 @@ def run_enrollment(token: Optional[str] = None) -> bool:
 
     if not token:
         try:
-            token = input("Enter SentinelGuard one-time enrollment token: ").strip()
+            token = getpass.getpass("Enter SentinelGuard one-time enrollment token: ").strip()
         except (KeyboardInterrupt, EOFError):
             print("\nEnrollment aborted by user.")
             return False

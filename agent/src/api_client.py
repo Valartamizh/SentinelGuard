@@ -45,7 +45,7 @@ class ApiClient:
             detail = error_data.get("detail") or error_data.get("message") or "Invalid, expired, or already used enrollment token"
             raise ValueError(f"Enrollment rejected: {detail}")
         else:
-            raise RuntimeError(f"Enrollment failed with HTTP status {response.status_code}: {response.text}")
+            raise RuntimeError(f"Enrollment failed with HTTP status {response.status_code}")
 
     def send_heartbeat(
         self,
@@ -104,7 +104,7 @@ class ApiClient:
         elif response.status_code == 401:
             raise PermissionError("Heartbeat rejected: Device credential is invalid or device is not active")
         else:
-            raise RuntimeError(f"Heartbeat failed with HTTP {response.status_code}: {response.text}")
+            raise RuntimeError(f"Heartbeat failed with HTTP {response.status_code}")
 
     def send_event_batch(self, credential: str, batch_payload: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -127,13 +127,9 @@ class ApiClient:
 
         if response.status_code == 200:
             return response.json()
-        elif response.status_code == 409:
-            return {"status": "SUCCESS", "processedCount": 0, "duplicateCount": len(batch_payload.get("events", []))}
         elif response.status_code == 401:
             raise PermissionError("Event batch rejected: Device credential is invalid or device is revoked")
         elif response.status_code == 400:
-            error_data = response.json() if response.headers.get("Content-Type", "").startswith("application/json") else {}
-            detail = error_data.get("detail") or error_data.get("message") or response.text
-            raise ValueError(f"Event batch rejected by server: {detail}")
+            raise ValueError("Event batch rejected by server validation (HTTP 400)")
         else:
-            raise RuntimeError(f"Event batch submission failed with HTTP {response.status_code}: {response.text}")
+            raise RuntimeError(f"Event batch submission failed with HTTP {response.status_code}")

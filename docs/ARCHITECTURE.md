@@ -1,5 +1,7 @@
 # SentinelGuard — System Architecture (Phase 2 Update)
 
+This document describes the original enrollment architecture. The [current system diagram, analysis components and API changes](IMPLEMENTATION_REPORT.md#integrated-architecture) cover Phases 4 and 5.
+
 ## 1. System Overview
 
 SentinelGuard is an AI-powered Endpoint Security & Insider Threat Detection system designed to monitor Windows endpoints, detect anomalous behavior, and compute real-time risk scores.

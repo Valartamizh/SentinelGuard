@@ -75,5 +75,67 @@ export const adminApi = {
   async getDeviceEvents(deviceId, params = {}) {
     const res = await apiClient.get(`/devices/${deviceId}/events`, { params });
     return res.data;
+  },
+
+  // ── Phase 4: AI Behavioral Analytics & Insider Threat Detection ──
+  async getAiStatus() {
+    const res = await apiClient.get('/admin/ai/status');
+    return res.data;
+  },
+
+  async getAnomalies(params = {}) {
+    const res = await apiClient.get('/admin/ai/anomalies', { params });
+    return res.data;
+  },
+
+  async getAnomalyById(id) {
+    const res = await apiClient.get(`/admin/ai/anomalies/${id}`);
+    return res.data;
+  },
+
+  async reviewAlert(id, expectedStatus, status, note) {
+    return (await apiClient.patch(`/admin/ai/anomalies/${id}/review`, { expectedStatus, status, note })).data;
+  },
+  async getPolicy() { return (await apiClient.get('/admin/ai/policy')).data; },
+  async getDecisions(employeeId, page) {
+    return (await apiClient.get('/admin/ai/decisions', {params: {employeeId: employeeId || undefined, page, size: 20}})).data;
+  },
+
+  async getAlertReport(id) {
+    return (await apiClient.get(`/admin/ai/anomalies/${id}/report`)).data;
+  },
+
+  async getRiskQueue() {
+    return (await apiClient.get('/admin/ai/risk')).data;
+  },
+
+  async getAnomalyEvents(id, limit = 50) {
+    const res = await apiClient.get(`/admin/ai/anomalies/${id}/events`, { params: { limit } });
+    return res.data;
+  },
+
+  async getDeviceBehavior(deviceId) {
+    const res = await apiClient.get(`/admin/ai/devices/${deviceId}/behavior`);
+    return res.data;
+  },
+
+  async getEmployeeBehavior(employeeId) {
+    const res = await apiClient.get(`/admin/ai/employees/${employeeId}/behavior`);
+    return res.data;
+  },
+
+  async getAiModels() {
+    const res = await apiClient.get('/admin/ai/models');
+    return res.data;
+  },
+
+  async trainAiModel(payload = {}) {
+    const res = await apiClient.post('/admin/ai/models/train', payload);
+    return res.data;
+  },
+
+  async triggerAiBatchAnalysis(limit = 200) {
+    const res = await apiClient.post(`/admin/ai/analyze?limit=${limit}`);
+    return res.data;
   }
 };

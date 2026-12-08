@@ -1,13 +1,11 @@
 package com.sentinelguard;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sentinelguard.dto.*;
 import com.sentinelguard.entity.*;
 import com.sentinelguard.exception.ConflictException;
 import com.sentinelguard.exception.InvalidTokenException;
 import com.sentinelguard.exception.UnauthorizedAgentException;
 import com.sentinelguard.repository.*;
-import com.sentinelguard.security.CryptoUtil;
 import com.sentinelguard.security.JwtService;
 import com.sentinelguard.service.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.LocalDateTime;
@@ -27,7 +24,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -35,7 +31,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class EnrollmentAndHeartbeatTests {
 
     @Autowired private MockMvc mockMvc;
-    @Autowired private ObjectMapper objectMapper;
     @Autowired private DepartmentService departmentService;
     @Autowired private EmployeeService employeeService;
     @Autowired private EnrollmentTokenService enrollmentTokenService;

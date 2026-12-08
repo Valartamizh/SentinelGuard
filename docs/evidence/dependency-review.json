@@ -1,0 +1,23 @@
+{
+  "source": "OSV querybatch",
+  "packageVersionsChecked": 132,
+  "packagesWithFindings": [
+    {
+      "ecosystem": "Maven",
+      "name": "org.springframework:spring-web",
+      "version": "6.2.19",
+      "advisories": [
+        "GHSA-549f-4rpc-3rw9"
+      ]
+    },
+    {
+      "ecosystem": "Maven",
+      "name": "org.springframework:spring-webmvc",
+      "version": "6.2.19",
+      "advisories": [
+        "GHSA-j9f9-w8pj-32f8",
+        "GHSA-pc63-qcmh-9cmg"
+      ]
+    }
+  ]
+}

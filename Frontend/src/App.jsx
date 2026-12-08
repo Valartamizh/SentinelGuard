@@ -7,6 +7,9 @@ import DepartmentsPage from './pages/DepartmentsPage';
 import DevicesPage from './pages/DevicesPage';
 import EnrollmentPage from './pages/EnrollmentPage';
 import EndpointActivityPage from './pages/EndpointActivityPage';
+import AiAnalyticsPage from './pages/AiAnalyticsPage';
+import RiskPage from './pages/RiskPage';
+import AnalysisPolicyPage from './pages/AnalysisPolicyPage';
 import LoginPage from './pages/LoginPage';
 import { ThemeProvider } from './context/ThemeContext';
 import { authApi } from './api/authApi';
@@ -62,6 +65,12 @@ export default function App() {
               {activeTab === 'activity' && (
                 <EndpointActivityPage />
               )}
+              {['ai', 'alerts', 'reports'].includes(activeTab) && (
+                <AiAnalyticsPage key={activeTab} entry={activeTab} />
+              )}
+              {activeTab === 'risk' && <RiskPage />}
+              {activeTab === 'peers' && <AnalysisPolicyPage />}
+              {activeTab === 'settings' && <AnalysisPolicyPage settings />}
               {activeTab === 'devices' && (
                 <DevicesPage />
               )}

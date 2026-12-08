@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { 
   Activity, 
   Terminal, 
@@ -68,7 +68,6 @@ export default function EndpointActivityPage() {
 
   // Real-time SSE State
   const [sseConnected, setSseConnected] = useState(false);
-  const eventSourceRef = useRef(null);
 
   // Event Detail Modal
   const [selectedEvent, setSelectedEvent] = useState(null);
@@ -133,34 +132,45 @@ export default function EndpointActivityPage() {
     const token = localStorage.getItem('sentinel_admin_token');
     if (!token) return;
 
-    const streamUrl = `${apiClient.defaults.baseURL}/events/stream?token=${encodeURIComponent(token)}`;
-    const es = new EventSource(streamUrl);
-    eventSourceRef.current = es;
-
-    es.onopen = () => {
-      setSseConnected(true);
-    };
-
-    es.addEventListener('ENDPOINT_EVENT', (e) => {
+    const controller = new AbortController();
+    let retry;
+    async function connect() {
       try {
-        const newEvent = JSON.parse(e.data);
-        // Prepend new live event
-        setEvents((prev) => [newEvent, ...prev.slice(0, PAGE_SIZE - 1)]);
-        setTotalElements((prev) => prev + 1);
-        fetchStats();
-      } catch (err) {
-        console.error('Error handling SSE event:', err);
+          const response = await fetch(`${apiClient.defaults.baseURL}/events/stream`, {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' }, signal: controller.signal,
+          });
+          if (!response.ok) throw new Error('Stream unavailable');
+          setSseConnected(true);
+          const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+          let pending = '';
+          for (;;) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            pending = (pending + value).replace(/\r\n/g, '\n');
+            const frames = pending.split('\n\n');
+            pending = frames.pop();
+            for (const frame of frames) {
+              const lines = frame.split('\n');
+              if (!lines.some(line => /^event:\s*ENDPOINT_EVENT$/.test(line))) continue;
+              const payload = lines.filter(line => line.startsWith('data:')).map(line => line.slice(5)).join('\n');
+              const event = JSON.parse(payload);
+              setEvents(prev => [event, ...prev.slice(0, PAGE_SIZE - 1)]);
+              setTotalElements(prev => prev + 1);
+              fetchStats();
+            }
+          }
+        } catch {
+          // Polling covers connection failures until the next successful stream.
       }
-    });
-
-    es.onerror = () => {
-      setSseConnected(false);
-    };
-
+        if (!controller.signal.aborted) {
+          setSseConnected(false);
+          retry = setTimeout(connect, 5000);
+        }
+    }
+    connect();
     return () => {
-      if (eventSourceRef.current) {
-        eventSourceRef.current.close();
-      }
+      controller.abort();
+      clearTimeout(retry);
     };
   }, []);
 

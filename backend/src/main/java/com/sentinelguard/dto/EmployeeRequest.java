@@ -26,5 +26,5 @@ public class EmployeeRequest {
     @NotNull(message = "Department ID is required")
     private UUID departmentId;
 
-    private EmployeeStatus status = EmployeeStatus.ACTIVE;
+    private EmployeeStatus status;
 }

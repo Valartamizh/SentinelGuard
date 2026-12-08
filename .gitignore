@@ -49,6 +49,7 @@ dist/
 build/
 .pytest_cache/
 .mypy_cache/
+ai-engine/artifacts/*.joblib
 
 # ── Docker ──────────────────────────────────────────────────
 # Do not ignore docker-compose.yml — it is part of the project

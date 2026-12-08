@@ -52,7 +52,7 @@ class ProcessMonitor:
 
     def _get_current_processes(self) -> Dict[Tuple[int, float], Dict[str, Any]]:
         current: Dict[Tuple[int, float], Dict[str, Any]] = {}
-        for p in psutil.process_iter(['pid', 'name', 'exe', 'ppid', 'create_time']):
+        for p in psutil.process_iter(['pid', 'name', 'ppid', 'create_time']):
             try:
                 info = p.info
                 pid = info.get('pid')
@@ -61,7 +61,6 @@ class ProcessMonitor:
                     current[(pid, create_time)] = {
                         "pid": pid,
                         "name": info.get('name') or "unknown",
-                        "exe": info.get('exe'),
                         "ppid": info.get('ppid'),
                         "create_time": create_time
                     }
@@ -101,7 +100,6 @@ class ProcessMonitor:
                             "processName": pinfo["name"],
                             "pid": pinfo["pid"],
                             "ppid": pinfo["ppid"],
-                            "executablePath": pinfo["exe"],
                             "createTime": pinfo["create_time"]
                         }
                     }
@@ -125,7 +123,6 @@ class ProcessMonitor:
                             "processName": pinfo["name"],
                             "pid": pinfo["pid"],
                             "ppid": pinfo["ppid"],
-                            "executablePath": pinfo["exe"]
                         }
                     }
                     self.event_callback(event)
@@ -135,8 +132,8 @@ class ProcessMonitor:
                 self.last_error = None
 
             except Exception as e:
-                self.last_error = str(e)
+                self.last_error = type(e).__name__
                 self.status = "DEGRADED"
-                logger.error("Error during process monitoring scan: %s", e)
+                logger.error("Error during process monitoring scan: %s", self.last_error)
 
             self._stop_event.wait(self.poll_interval)

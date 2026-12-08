@@ -7,7 +7,6 @@ import com.sentinelguard.service.DeviceAdminService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,12 +15,15 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/admin/devices")
-@RequiredArgsConstructor
 @Tag(name = "Admin - Devices", description = "Device inventory and lifecycle administration")
 @SecurityRequirement(name = "BearerAuth")
 public class AdminDeviceController {
 
     private final DeviceAdminService deviceAdminService;
+
+    public AdminDeviceController(DeviceAdminService deviceAdminService) {
+        this.deviceAdminService = deviceAdminService;
+    }
 
     @GetMapping
     @Operation(summary = "List all devices", description = "Retrieves all registered devices with real-time connectivity status (ONLINE/OFFLINE/REVOKED/RETIRED)")

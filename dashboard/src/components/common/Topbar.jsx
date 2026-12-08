@@ -18,6 +18,7 @@ const PAGE_NAMES = {
   activity: { section: 'Security', title: 'Endpoint Activity Telemetry' },
   alerts: { section: 'Security', title: 'Alerts' },
   risk: { section: 'Security', title: 'Risk Analysis' },
+  peers: { section: 'Security', title: 'LOUO peer analysis' },
   ai: { section: 'Security', title: 'AI Analytics' },
   reports: { section: 'Management', title: 'Reports' },
   settings: { section: 'Management', title: 'Settings' },

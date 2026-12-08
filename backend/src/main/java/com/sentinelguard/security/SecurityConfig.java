@@ -1,7 +1,6 @@
 package com.sentinelguard.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.sentinelguard.common.ApiConstants;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;

@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import time
+import tempfile
 from pathlib import Path
 import urllib.request
 import urllib.error
@@ -18,7 +19,8 @@ from src.device_info import get_device_info
 from src.credential_store import CredentialStore
 from src.api_client import ApiClient
 
-BASE_URL = "http://localhost:8080/api/v1"
+SERVER = os.environ.get("SENTINEL_BACKEND_URL", "http://localhost:8080").rstrip("/")
+BASE_URL = SERVER + "/api/v1"
 
 def http_json(method, path, data=None, token=None):
     url = f"{BASE_URL}{path}"
@@ -40,7 +42,7 @@ def http_json(method, path, data=None, token=None):
             err_json = {"raw": content}
         return e.code, err_json
 
-def main():
+def main(test_dir):
     print("=" * 65)
     print("  SENTINELGUARD PHASE 2 — END-TO-END VERIFICATION")
     print("=" * 65)
@@ -55,7 +57,7 @@ def main():
     print("\n[Step 2] Administrator Login via JWT...")
     status, auth_resp = http_json("POST", "/auth/login", {
         "username": "admin",
-        "password": "SentinelAdmin2024!"
+        "password": os.environ["ADMIN_PASSWORD"]
     })
     assert status == 200, f"Admin login failed: {status} {auth_resp}"
     admin_token = auth_resp["token"]
@@ -89,14 +91,13 @@ def main():
     enrollment_token = token_resp["enrollmentToken"]
     expires_at = token_resp["expiresAt"]
     print(f"  --> OK: Token generated successfully (Expires at {expires_at})")
-    print(f"  --> Plaintext Token: {enrollment_token[:8]}...{enrollment_token[-8:]} (Length: {len(enrollment_token)})")
 
     # 6. Collect Device Info and Enroll via Windows Agent
     print("\n[Step 6] Running Python Windows Agent Device Enrollment...")
     device_info = get_device_info()
     print(f"  --> Endpoint Details: Hostname='{device_info['hostname']}', OS='{device_info['osVersion']}'")
     
-    client = ApiClient("http://localhost:8080")
+    client = ApiClient(SERVER)
     enroll_res = client.enroll(enrollment_token, device_info)
     device_id = enroll_res["deviceId"]
     device_code = enroll_res["deviceCode"]
@@ -105,7 +106,7 @@ def main():
 
     # 7. Store Credential locally via Windows DPAPI
     print("\n[Step 7] Storing Credential Locally with Windows DPAPI...")
-    store = CredentialStore()
+    store = CredentialStore(Path(test_dir) / "identity.json")
     store.save_identity(device_id, device_code, device_credential)
     assert store.is_enrolled(), "CredentialStore reports not enrolled"
     decrypted_cred = store.get_credential()
@@ -170,4 +171,5 @@ def main():
     print("=" * 65)
 
 if __name__ == "__main__":
-    main()
+    with tempfile.TemporaryDirectory() as test_dir:
+        main(test_dir)

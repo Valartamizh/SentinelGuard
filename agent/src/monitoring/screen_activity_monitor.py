@@ -75,7 +75,7 @@ class ScreenActivityMonitor:
 
     def _scan_catalog_processes(self) -> Dict[int, Dict[str, Any]]:
         running_catalog: Dict[int, Dict[str, Any]] = {}
-        for p in psutil.process_iter(['pid', 'name', 'exe', 'create_time']):
+        for p in psutil.process_iter(['pid', 'name', 'create_time']):
             try:
                 name = (p.info.get('name') or "").lower()
                 if name in self.catalog:
@@ -85,7 +85,6 @@ class ScreenActivityMonitor:
                         "processName": name,
                         "appName": meta["name"],
                         "category": meta["category"],
-                        "exe": p.info.get('exe'),
                         "create_time": p.info.get('create_time') or 0.0
                     }
             except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
@@ -122,7 +121,6 @@ class ScreenActivityMonitor:
                             "processName": app["processName"],
                             "applicationName": app["appName"],
                             "pid": app["pid"],
-                            "executablePath": app["exe"],
                             "activeCaptureConfirmed": False,
                             "note": "Known application detected; active capture or recording unconfirmed"
                         }
@@ -159,8 +157,8 @@ class ScreenActivityMonitor:
                 self.last_error = None
 
             except Exception as e:
-                self.last_error = str(e)
+                self.last_error = type(e).__name__
                 self.status = "DEGRADED"
-                logger.error("Error in screen activity scan: %s", e)
+                logger.error("Error in screen activity scan: %s", self.last_error)
 
             self._stop_event.wait(self.poll_interval)

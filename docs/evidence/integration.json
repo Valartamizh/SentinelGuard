@@ -1,0 +1,21 @@
+{
+  "dataset": "synthetic QA fixture",
+  "completedUtc": "2026-12-08T15:39:07.812058+00:00",
+  "scheduled": true,
+  "browser": true,
+  "trainingWindows": 54,
+  "concurrentRequests": 4,
+  "newEvents": 12,
+  "duplicateReceipts": 36,
+  "concurrentUploadWallSeconds": 0.743,
+  "alertScore": 91.89,
+  "peerEmployees": 2,
+  "peerWindows": 6,
+  "policyId": "6ea47676d3c630f8",
+  "reportEvents": 4,
+  "reviewHistory": [
+    "INVESTIGATING",
+    "DISMISSED"
+  ],
+  "finalStatus": "DISMISSED"
+}

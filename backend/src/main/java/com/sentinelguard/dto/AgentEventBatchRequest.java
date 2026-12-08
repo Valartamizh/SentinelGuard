@@ -19,7 +19,7 @@ public class AgentEventBatchRequest {
     @NotEmpty(message = "Events batch cannot be empty")
     @Size(max = 500, message = "Batch cannot exceed 500 events")
     @Valid
-    private List<AgentEventItem> events;
+    private List<@jakarta.validation.constraints.NotNull AgentEventItem> events;
 
     // Optional telemetry & health reporting piggybacked on the batch
     private String monitoringStatus;

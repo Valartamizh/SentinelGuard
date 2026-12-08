@@ -19,6 +19,10 @@ public interface DeviceRepository extends JpaRepository<Device, UUID> {
     List<Device> findByEmployeeId(UUID employeeId);
     long countByStatus(DeviceStatus status);
 
+    @Query("SELECT count(d) FROM Device d WHERE d.status = com.sentinelguard.entity.DeviceStatus.ACTIVE AND EXISTS " +
+            "(SELECT b.id FROM BehavioralBaseline b WHERE b.entityType = 'DEVICE' AND b.entityId = d.id AND b.status = 'ACTIVE')")
+    long countWithActiveBaseline();
+
     @Query("SELECT d FROM Device d JOIN FETCH d.employee e JOIN FETCH e.department ORDER BY d.createdAt DESC")
     List<Device> findAllWithEmployee();
 

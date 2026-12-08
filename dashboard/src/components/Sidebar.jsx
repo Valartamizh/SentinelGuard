@@ -31,17 +31,18 @@ const NAV_SECTIONS = [
     title: 'SECURITY',
     items: [
       { id: 'activity', label: 'Endpoint Activity', icon: Activity, enabled: true, badge: 'Live' },
-      { id: 'alerts', label: 'Alerts', icon: ShieldAlert, enabled: false, badge: 'Soon' },
-      { id: 'risk', label: 'Risk Analysis', icon: TrendingUp, enabled: false, badge: 'Soon' },
-      { id: 'ai', label: 'AI Analytics', icon: BrainCircuit, enabled: false, badge: 'Soon' },
+    { id: 'alerts', label: 'Alerts', icon: ShieldAlert, enabled: true },
+    { id: 'risk', label: 'Risk Analysis', icon: TrendingUp, enabled: true },
+    { id: 'peers', label: 'LOUO Analysis', icon: Users, enabled: true },
+      { id: 'ai', label: 'AI Analytics', icon: BrainCircuit, enabled: true, badge: 'AI' },
     ]
   },
   {
     title: 'MANAGEMENT',
     items: [
       { id: 'enrollment', label: 'Device Enrollment', icon: KeyRound, enabled: true },
-      { id: 'reports', label: 'Reports', icon: FileText, enabled: false, badge: 'Soon' },
-      { id: 'settings', label: 'Settings', icon: Settings, enabled: false, badge: 'Soon' },
+    { id: 'reports', label: 'Reports', icon: FileText, enabled: true },
+      { id: 'settings', label: 'Settings', icon: Settings, enabled: true },
     ]
   }
 ];

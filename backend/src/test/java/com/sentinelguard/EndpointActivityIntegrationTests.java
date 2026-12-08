@@ -86,6 +86,19 @@ class EndpointActivityIntegrationTests {
     }
 
     @Test
+    @DisplayName("Historical clipboard rows expose only format metadata")
+    void safeReadsForHistoricalClipboardEvents() throws Exception {
+        EndpointEvent legacy = endpointEventRepository.save(EndpointEvent.builder()
+            .device(activeDevice).eventUuid(UUID.randomUUID()).eventType(EventType.CLIPBOARD_CHANGED)
+            .category(EventCategory.CLIPBOARD).severity(EventSeverity.INFO).source("WINDOWS_AGENT")
+            .occurredAt(LocalDateTime.now()).receivedAt(LocalDateTime.now())
+            .detailsJson("{\"rawText\":\"synthetic-canary\",\"formatCategory\":\"TEXT\"}").build());
+        mockMvc.perform(get("/api/v1/events/" + legacy.getId()).header(HttpHeaders.AUTHORIZATION, "Bearer " + adminJwtToken))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.details.formatCategory").value("TEXT"))
+                .andExpect(jsonPath("$.details.rawText").doesNotExist());
+    }
+
+    @Test
     @DisplayName("Valid authenticated event batch is accepted and persisted")
     void testIngestEventBatchSuccess() throws Exception {
         UUID eventId1 = UUID.randomUUID();

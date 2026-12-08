@@ -7,6 +7,9 @@ Supported commands:
 """
 import argparse
 import sys
+import json
+import logging
+from datetime import datetime, timezone
 
 from . import config
 from .credential_store import CredentialStore
@@ -54,6 +57,13 @@ def cmd_status(args):
 
 
 def main():
+    class AgentLogFormatter(logging.Formatter):
+        def format(self, record):
+            return json.dumps({"utc": datetime.fromtimestamp(record.created, timezone.utc).isoformat(),
+                               "level": record.levelname, "component": record.name, "message": record.getMessage()})
+    handler = logging.StreamHandler()
+    handler.setFormatter(AgentLogFormatter())
+    logging.basicConfig(level=logging.INFO, handlers=[handler])
     parser = argparse.ArgumentParser(
         prog="python -m src.main",
         description="SentinelGuard Windows Endpoint Monitoring Agent"

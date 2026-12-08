@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
 public class FlexibleLocalDateTimeDeserializer extends JsonDeserializer<LocalDateTime> {
@@ -28,12 +28,12 @@ public class FlexibleLocalDateTimeDeserializer extends JsonDeserializer<LocalDat
 
         // 2. Try OffsetDateTime with timezone offset (e.g. 2026-10-09T10:00:00+00:00 or with Z)
         try {
-            return OffsetDateTime.parse(text).toLocalDateTime();
+            return OffsetDateTime.parse(text).withOffsetSameInstant(ZoneOffset.UTC).toLocalDateTime();
         } catch (Exception ignored) {}
 
         // 3. Try Instant (e.g. 2026-10-09T10:00:00.123Z)
         try {
-            return Instant.parse(text).atZone(ZoneId.systemDefault()).toLocalDateTime();
+            return Instant.parse(text).atOffset(ZoneOffset.UTC).toLocalDateTime();
         } catch (Exception ignored) {}
 
         // 4. Fallback ISO formatters

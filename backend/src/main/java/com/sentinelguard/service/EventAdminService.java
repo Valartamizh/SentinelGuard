@@ -13,7 +13,6 @@ import com.sentinelguard.repository.EndpointEventRepository;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -145,7 +144,7 @@ public class EventAdminService {
             try {
                 details = objectMapper.readValue(e.getDetailsJson(), new TypeReference<Map<String, Object>>() {});
             } catch (Exception ex) {
-                log.debug("Error parsing detailsJson for event {}: {}", e.getId(), ex.getMessage());
+                log.debug("Could not parse metadata for event {}", e.getId());
             }
         }
 
@@ -169,7 +168,7 @@ public class EventAdminService {
                 .occurredAt(e.getOccurredAt())
                 .receivedAt(e.getReceivedAt())
                 .source(e.getSource())
-                .details(details)
+                .details(TelemetryMetadata.project(e.getCategory(), details))
                 .build();
     }
 }

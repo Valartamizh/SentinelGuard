@@ -8,6 +8,9 @@ import os
 import subprocess
 import sys
 import time
+import tempfile
+import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 import urllib.request
 import urllib.error
@@ -23,7 +26,8 @@ from src.storage.event_queue import EventQueue
 from src.monitoring.event_manager import EventManager
 from src.monitoring.clipboard_monitor import get_clipboard_sequence_number
 
-BASE_URL = "http://localhost:8080/api/v1"
+SERVER = os.environ.get("SENTINEL_BACKEND_URL", "http://localhost:8080").rstrip("/")
+BASE_URL = SERVER + "/api/v1"
 
 
 def http_json(method, path, data=None, token=None):
@@ -47,7 +51,7 @@ def http_json(method, path, data=None, token=None):
         return e.code, err_json
 
 
-def main():
+def main(test_dir):
     print("=" * 70)
     print("  SENTINELGUARD PHASE 3 — LIVE END-TO-END TELEMETRY VERIFICATION")
     print("=" * 70)
@@ -62,7 +66,7 @@ def main():
     print("\n[Step 2] Administrator Login via JWT...")
     status, auth_resp = http_json("POST", "/auth/login", {
         "username": "admin",
-        "password": "SentinelAdmin2024!"
+        "password": os.environ["ADMIN_PASSWORD"]
     })
     assert status == 200, f"Admin login failed: {status}"
     admin_token = auth_resp["token"]
@@ -70,8 +74,8 @@ def main():
 
     # 3. Read Enrolled Device Identity from DPAPI Credential Store
     print("\n[Step 3] Loading Enrolled Device Identity (Windows DPAPI)...")
-    store = CredentialStore()
-    client = ApiClient("http://localhost:8080")
+    store = CredentialStore(Path(test_dir) / "identity.json")
+    client = ApiClient(SERVER)
     device_id = None
     credential = None
     device_code = None
@@ -126,7 +130,7 @@ def main():
 
     # 5. Initialize Agent Subsystems
     print("\n[Step 5] Initializing Local Event Queue and Telemetry Subsystem...")
-    test_queue = EventQueue()
+    test_queue = EventQueue(Path(test_dir) / "events.db")
     event_manager = EventManager(
         api_client=client,
         device_id_provider=lambda: device_id,
@@ -142,13 +146,11 @@ def main():
     print(f"  --> Clipboard Monitor: {health['clipboardMonitorStatus']}")
     print(f"  --> Screen Monitor   : {health['screenMonitorStatus']}")
 
-    # 6. Live Process Execution Test (Spawn Notepad.exe -> Stop Notepad.exe)
-    print("\n[Step 6] Testing Real-Time Process Execution Monitoring (Notepad)...")
-    print("  --> Spawning notepad.exe test process...")
-    proc = subprocess.Popen(["notepad.exe"])
+    print("\n[Step 6] Testing real-time process monitoring with a temporary Python child...")
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(15)"], creationflags=subprocess.CREATE_NO_WINDOW)
     time.sleep(3.0)  # Allow process monitor to detect launch
 
-    print("  --> Terminating notepad.exe test process...")
+    print("  --> Terminating test child...")
     proc.terminate()
     proc.wait()
     time.sleep(3.0)  # Allow process monitor to detect termination
@@ -160,11 +162,11 @@ def main():
     print("\n[Step 7] Testing Privacy-Preserving Clipboard Monitoring...")
     initial_seq = get_clipboard_sequence_number()
     print(f"  --> Initial clipboard sequence number: {initial_seq}")
-    # Copy harmless string via PowerShell to trigger sequence increment
-    subprocess.run(["powershell", "-Command", "Set-Clipboard -Value 'SentinelGuard Harmless Test Text 12345'"], check=True)
-    time.sleep(2.0)
-    new_seq = get_clipboard_sequence_number()
-    print(f"  --> Post-copy clipboard sequence number: {new_seq} (Changed: {new_seq != initial_seq})")
+    # Exercise storage and transport without replacing clipboard contents.
+    test_queue.enqueue({"eventId": str(uuid.uuid4()), "deviceId": device_id,
+                        "eventType": "CLIPBOARD_CHANGED", "category": "CLIPBOARD", "severity": "INFO",
+                        "occurredAt": datetime.now(timezone.utc).isoformat(),
+                        "details": {"formatCategory": "TEXT", "sequenceNumber": initial_seq}})
     time.sleep(3.0)  # Allow sender thread to transmit batch
 
     # Stop monitoring subsystem cleanly
@@ -173,7 +175,7 @@ def main():
 
     # 8. Verify Events Ingested in PostgreSQL via Administrator API
     print("\n[Step 8] Verifying Persisted Telemetry Events via Administrator API...")
-    status, events_page = http_json("GET", "/events?size=50", token=admin_token)
+    status, events_page = http_json("GET", f"/devices/{device_id}/events?size=200", token=admin_token)
     assert status == 200, f"Failed to query events: {status}"
     total_events = events_page.get("totalElements", 0)
     events_list = events_page.get("content", [])
@@ -182,6 +184,7 @@ def main():
 
     # Verify process events found
     proc_events = [e for e in events_list if e.get("category") == "PROCESS"]
+    assert any(e["details"].get("pid") == proc.pid for e in proc_events), "Test child process went undetected"
     print(f"  --> Process Events Found: {len(proc_events)}")
     for pe in proc_events:
         details = pe.get("details", {})
@@ -191,6 +194,7 @@ def main():
 
     # Verify clipboard events found
     clip_events = [e for e in events_list if e.get("category") == "CLIPBOARD"]
+    assert clip_events, "Expected the metadata-only clipboard fixture"
     print(f"  --> Clipboard Events Found: {len(clip_events)}")
     for ce in clip_events:
         details = ce.get("details", {})
@@ -227,7 +231,7 @@ def main():
 
     # 11. Verify Local Queue Bounded Overflow & Drop Counter
     print("\n[Step 11] Verifying Offline Queue Behavior and Bounded Drop Counter...")
-    q = EventQueue(max_capacity=5)
+    q = EventQueue(Path(test_dir) / "overflow.db", max_capacity=5)
     q.clear()
     for i in range(5):
         q.enqueue({"eventId": f"test-bounded-{i}", "eventType": "PROCESS_STARTED", "category": "PROCESS"})
@@ -245,4 +249,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    with tempfile.TemporaryDirectory() as test_dir:
+        main(test_dir)
